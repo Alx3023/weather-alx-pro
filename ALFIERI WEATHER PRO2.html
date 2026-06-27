@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>ALFIERI SANDRO WEATHER PRO</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --primary: #007AFF;
+  --secondary: #5856D6;
+  --success: #34C759;
+  --warning: #FF9500;
+  --danger: #FF3B30;
+  --glass-bg: rgba(20, 20, 30, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-blur: 40px;
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.7);
+  --bg-gradient: linear-gradient(180deg, #1e3c72 0%, #2a5298 50%, #6dd5ed 100%);
+  --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  --btn-bg: rgba(255, 255, 255, 0.2);
+  --btn-border: rgba(255, 255, 255, 0.3);
+  --btn-hover: rgba(255, 255, 255, 0.3);
+}
+
+[data-theme="light"]{
+  --glass-bg: rgba(245, 245, 247, 0.85);
+  --glass-border: rgba(0, 0, 0, 0.1);
+  --text-primary: #1c1c1e;
+  --text-secondary: rgba(60, 60, 67, 0.7);
+  --bg-gradient: linear-gradient(180deg, #f2f2f7 0%, #e5e5ea 50%, #d1d1d6 100%);
+  --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  --btn-bg: rgba(0, 0, 0, 0.1);
+  --btn-border: rgba(0, 0, 0, 0.15);
+  --btn-hover: rgba(0, 0, 0, 0.15);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow-x:hidden;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
+body{
+  background:var(--bg-gradient);
+  background-size:400% 400%;
+  animation:gradientShift 15s ease infinite;
+  color:var(--text-primary);
+  transition:all 0.5s ease;
+  overflow-x:hidden;
+}
+
+@keyframes gradientShift{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+
+/* ===== ANIMAZIONI SFONDO ATTIVE ===== */
+#skyBg{position:fixed;inset:0;z-index:-3;opacity:0.7;pointer-events:none}
+#skyBg::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,0.4) 0%,transparent 50%),
+             radial-gradient(ellipse at 70% 80%,rgba(255,200,100,0.3) 0%,transparent 50%);
+  animation:auroraMove 20s ease-in-out infinite;
+  filter:blur(40px);
+}
+#skyBg::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 100%,rgba(100,150,255,0.2) 0%,transparent 60%);
+  animation:auroraPulse 15s ease-in-out infinite;
+}
+
+@keyframes auroraMove{
+  0%,100%{transform:translate(0,0) scale(1);opacity:0.6}
+  33%{transform:translate(-30px,-20px) scale(1.1);opacity:0.8}
+  66%{transform:translate(20px,10px) scale(0.95);opacity:0.7}
+}
+
+@keyframes auroraPulse{
+  0%,100%{opacity:0.3;transform:scale(1)}
+  50%{opacity:0.6;transform:scale(1.1)}
+}
+
+/* Effetti meteo animati */
+.weather-effect{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.rain-drop{
+  position:absolute;width:2px;height:20px;
+  background:linear-gradient(to bottom,transparent,rgba(174,214,255,0.8));
+  animation:rainFall linear infinite;
+  opacity:0.6;
+}
+@keyframes rainFall{
+  0%{transform:translateY(-100vh)}
+  100%{transform:translateY(100vh)}
+}
+.snow-flake{
+  position:absolute;color:#fff;font-size:20px;
+  animation:snowFall linear infinite;
+  text-shadow:0 0 10px rgba(255,255,255,0.8);
+  opacity:0.8;
+}
+@keyframes snowFall{
+  0%{transform:translateY(-10vh) rotate(0deg) translateX(0)}
+  25%{transform:translateY(25vh) rotate(90deg) translateX(20px)}
+  50%{transform:translateY(50vh) rotate(180deg) translateX(0)}
+  75%{transform:translateY(75vh) rotate(270deg) translateX(-20px)}
+  100%{transform:translateY(110vh) rotate(360deg) translateX(0)}
+}
+.lightning{
+  position:fixed;inset:0;background:rgba(255,255,255,0);
+  animation:flash 8s ease-in-out infinite;
+  pointer-events:none;z-index:2;
+}
+@keyframes flash{
+  0%,89%,93%,97%,100%{opacity:0;background:rgba(255,255,255,0)}
+  90%{opacity:0.9;background:rgba(255,255,255,0.4)}
+  91%{opacity:0;background:rgba(255,255,255,0)}
+  92%{opacity:0.7;background:rgba(255,255,255,0.3)}
+  94%{opacity:0.5;background:rgba(255,255,255,0.2)}
+  95%{opacity:0}
+}
+.fog-layer{
+  position:fixed;inset:0;
+  background:linear-gradient(180deg,rgba(220,220,230,0.6) 0%,rgba(200,200,210,0.4) 50%,transparent 100%);
+  animation:fogDrift 25s ease-in-out infinite;
+  filter:blur(30px);
+  pointer-events:none;z-index:1;
+}
+@keyframes fogDrift{
+  0%,100%{transform:translateX(-10%)}
+  50%{transform:translateX(10%)}
+}
+.sun-rays{
+  position:fixed;top:-30%;right:-30%;width:100%;height:100%;
+  background:radial-gradient(circle,rgba(255,235,59,0.4) 0%,rgba(255,152,0,0.15) 40%,transparent 70%);
+  animation:sunPulse 10s ease-in-out infinite;
+  pointer-events:none;z-index:0;
+}
+@keyframes sunPulse{
+  0%,100%{transform:scale(1) rotate(0deg);opacity:0.6}
+  50%{transform:scale(1.2) rotate(5deg);opacity:0.9}
+}
+.clouds-bg{
+  position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:
+    radial-gradient(ellipse at 20% 30%,rgba(255,255,255,0.3) 0%,transparent 40%),
+    radial-gradient(ellipse at 70% 50%,rgba(255,255,255,0.25) 0%,transparent 45%),
+    radial-gradient(ellipse at 40% 70%,rgba(255,255,255,0.2) 0%,transparent 40%);
+  animation:cloudsFloat 35s linear infinite;
+}
+@keyframes cloudsFloat{
+  0%{transform:translateX(-15%)}
+  100%{transform:translateX(15%)}
+}
+
+#starsCanvas,#weatherCanvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ===== HEADER PROFESSIONALE ===== */
+.app-header{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  padding:12px 20px;
+  background:var(--glass-bg);
+  backdrop-filter:blur(var(--glass-blur)) saturate(200%);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(200%);
+  border-bottom:1px solid var(--glass-border);
+  display:flex;justify-content:space-between;align-items:center;
+  transition:all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 4px 30px rgba(0,0,0,0.1);
+}
+
+.header-left{display:flex;align-items:center;gap:16px;flex:1}
+.logo-wrapper{
+  position:relative;
+  padding:8px 20px;
+  background:linear-gradient(135deg,rgba(30,60,114,0.95),rgba(42,82,152,0.95));
+  border-radius:20px;
+  border:2px solid rgba(255,213,74,0.6);
+  box-shadow:0 8px 32px rgba(0,0,0,0.4),inset 0 2px 10px rgba(255,255,255,0.3),0 0 40px rgba(255,213,74,0.3);
+  transition:transform 0.3s ease;
+  overflow:hidden;
+}
+.logo-wrapper:hover{transform:scale(1.05)}
+
+/* Logo Sole Animato */
+.logo-sun{
+  width:50px;height:50px;position:relative;
+  animation:logoSunRotate 20s linear infinite;
+}
+.logo-sun-core{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:30px;height:30px;
+  background:radial-gradient(circle at 35% 35%,#fff59d,#ffd54a 40%,#ffa500 80%,#ff8c00);
+  border-radius:50%;
+  box-shadow:0 0 20px #ffd54a,0 0 40px rgba(255,213,74,0.6);
+  animation:logoSunPulse 3s ease-in-out infinite;
+}
+.logo-sun-ray{
+  position:absolute;top:50%;left:50%;
+  width:3px;height:12px;
+  background:linear-gradient(to top,transparent,#ffd54a);
+  transform-origin:bottom center;
+  border-radius:2px;
+  box-shadow:0 0 6px #ffd54a;
+}
+@keyframes logoSunRotate{
+  to{transform:rotate(360deg)}
+}
+@keyframes logoSunPulse{
+  0%,100%{box-shadow:0 0 20px #ffd54a,0 0 40px rgba(255,213,74,0.6);transform:translate(-50%,-50%) scale(1)}
+  50%{box-shadow:0 0 30px #ffd54a,0 0 60px rgba(255,213,74,0.9);transform:translate(-50%,-50%) scale(1.1)}
+}
+
+.logo-text-container{
+  display:flex;flex-direction:column;align-items:center;gap:2px;margin-left:12px;
+}
+.logo-main-text{
+  font-size:1.1rem;font-weight:800;
+  background:linear-gradient(135deg,#ffd54a 0%,#ffed4e 50%,#ffa500 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;letter-spacing:1px;
+  text-shadow:0 2px 10px rgba(255,213,74,0.3);
+}
+.logo-sub-text{
+  font-size:0.65rem;font-weight:500;
+  color:var(--text-secondary);
+  letter-spacing:0.5px;text-transform:uppercase;
+}
+
+.header-info{display:flex;flex-direction:column;gap:4px;margin-left:12px}
+.header-location{
+  font-size:1rem;font-weight:700;color:var(--text-primary);
+  letter-spacing:0.3px;text-shadow:0 2px 8px rgba(0,0,0,0.2);
+}
+.header-temp{
+  font-size:0.9rem;font-weight:500;color:var(--text-secondary);
+}
+
+.header-right{display:flex;align-items:center;gap:12px}
+.header-btn{
+  width:48px;height:48px;border-radius:14px;
+  background:var(--btn-bg);
+  backdrop-filter:blur(20px);
+  border:1px solid var(--btn-border);
+  color:var(--text-primary);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:1.3rem;
+  transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 4px 15px rgba(0,0,0,0.2);
+}
+.header-btn:hover{
+  background:var(--btn-hover);
+  transform:translateY(-2px) scale(1.05);
+  box-shadow:0 8px 25px rgba(0,0,0,0.3);
+}
+.header-btn:active{transform:scale(0.95)}
+
+.planets-badge{
+  display:flex;gap:6px;padding:8px 14px;
+  background:var(--btn-bg);
+  backdrop-filter:blur(20px);
+  border-radius:24px;
+  border:1px solid var(--btn-border);
+  font-size:0.9rem;
+  box-shadow:0 4px 15px rgba(0,0,0,0.2);
+}
+
+/* ===== SPLASH SCREEN CON LOGO SOLE ===== */
+.loader{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(135deg,#0a0e27 0%,#1e3c72 50%,#2a5298 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:40px;transition:opacity 0.6s ease;
+}
+.loader.hide{opacity:0;pointer-events:none}
+
+.loader-sun-container{
+  position:relative;width:200px;height:200px;
+  display:flex;align-items:center;justify-content:center;
+}
+.loader-sun{
+  width:150px;height:150px;position:relative;
+  animation:loaderSunRotate 30s linear infinite;
+  z-index:2;
+}
+.loader-sun-core{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:80px;height:80px;
+  background:radial-gradient(circle at 35% 35%,#fff59d,#ffd54a 40%,#ffa500 80%,#ff8c00);
+  border-radius:50%;
+  box-shadow:0 0 40px #ffd54a,0 0 80px rgba(255,213,74,0.6),0 0 120px rgba(255,213,74,0.3);
+  animation:loaderSunPulse 3s ease-in-out infinite;
+}
+.loader-sun-ray{
+  position:absolute;top:50%;left:50%;
+  width:5px;height:20px;
+  background:linear-gradient(to top,transparent,#ffd54a);
+  transform-origin:bottom center;
+  border-radius:2px;
+  box-shadow:0 0 10px #ffd54a;
+}
+@keyframes loaderSunRotate{
+  to{transform:rotate(360deg)}
+}
+@keyframes loaderSunPulse{
+  0%,100%{
+    box-shadow:0 0 40px #ffd54a,0 0 80px rgba(255,213,74,0.6),0 0 120px rgba(255,213,74,0.3);
+    transform:translate(-50%,-50%) scale(1)
+  }
+  50%{
+    box-shadow:0 0 60px #ffd54a,0 0 120px rgba(255,213,74,0.9),0 0 180px rgba(255,213,74,0.5);
+    transform:translate(-50%,-50%) scale(1.15)
+  }
+}
+
+.loader-glow{
+  position:absolute;inset:0;
+  background:radial-gradient(circle,rgba(255,213,74,0.6) 0%,transparent 70%);
+  animation:pulseGlow 2.5s ease-in-out infinite;
+  border-radius:50%;
+  filter:blur(50px);
+}
+@keyframes pulseGlow{
+  0%,100%{opacity:0.5;transform:scale(1)}
+  50%{opacity:1;transform:scale(1.3)}
+}
+.loader-ring{
+  width:220px;height:220px;border-radius:50%;
+  border:4px solid rgba(255,213,74,0.2);
+  border-top-color:#ffd54a;
+  border-right-color:#ffd54a;
+  animation:spin 2s linear infinite;
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 80px rgba(255,213,74,0.4);
+}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+
+.loader-title{
+  text-align:center;
+}
+.loader-main-text{
+  font-size:2.2rem;font-weight:800;
+  letter-spacing:3px;text-transform:uppercase;
+  background:linear-gradient(135deg,#ffd54a 0%,#ffed4e 50%,#ffa500 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation:textPulse 2.5s ease-in-out infinite;
+  text-shadow:0 10px 40px rgba(255,213,74,0.4);
+  margin-bottom:8px;
+}
+.loader-sub-text{
+  font-size:0.9rem;opacity:0.8;letter-spacing:2px;
+  text-transform:uppercase;color:var(--text-secondary);
+  font-weight:500;
+}
+@keyframes textPulse{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:0.85;transform:scale(0.98)}
+}
+
+/* ===== APP CONTAINER ===== */
+.app{
+  max-width:600px;margin:0 auto;
+  padding:110px 20px 120px;
+  position:relative;z-index:5;
+}
+
+/* ===== TABS PROFESSIONALI ===== */
+.tabs-container{
+  position:sticky;top:85px;z-index:100;
+  margin:0 -20px 24px;
+  padding:0 20px;
+  background:var(--glass-bg);
+  backdrop-filter:blur(var(--glass-blur)) saturate(200%);
+  border-bottom:1px solid var(--glass-border);
+}
+.tabs{
+  display:flex;gap:8px;
+  overflow-x:auto;scrollbar-width:none;
+  padding:12px 0;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  flex-shrink:0;
+  padding:12px 24px;
+  border-radius:16px;
+  background:var(--btn-bg);
+  border:1px solid var(--btn-border);
+  color:var(--text-secondary);
+  cursor:pointer;
+  font-size:0.9rem;
+  font-weight:600;
+  transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space:nowrap;
+}
+.tab:hover{
+  background:var(--btn-hover);
+  color:var(--text-primary);
+  transform:translateY(-2px);
+}
+.tab.active{
+  background:var(--primary);
+  color:#fff;
+  border-color:var(--primary);
+  box-shadow:0 8px 25px rgba(0,122,255,0.4);
+  transform:translateY(-2px);
+}
+
+/* ===== GLASS CARDS ===== */
+.glass{
+  background:var(--glass-bg);
+  backdrop-filter:blur(var(--glass-blur)) saturate(200%);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(200%);
+  border:1px solid var(--glass-border);
+  border-radius:28px;
+  box-shadow:var(--shadow-lg);
+  position:relative;
+  overflow:hidden;
+  transition:transform 0.3s ease,box-shadow 0.3s ease;
+}
+.glass:hover{
+  transform:translateY(-4px);
+  box-shadow:0 30px 60px rgba(0,0,0,0.3);
+}
+.glass::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent);
+}
+
+/* ===== HERO CARD ===== */
+.hero{
+  text-align:center;
+  padding:50px 30px 40px;
+  margin-bottom:24px;
+  animation:fadeUp 0.8s ease both;
+  background:linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.05));
+}
+.hero .city{
+  font-size:2.5rem;font-weight:700;
+  letter-spacing:0.5px;margin-bottom:8px;
+}
+.hero .temp{
+  font-size:9rem;font-weight:200;line-height:1;
+  margin:20px 0;letter-spacing:-8px;
+  text-shadow:0 10px 40px rgba(0,0,0,0.3);
+  animation:tempPulse 3s ease-in-out infinite;
+}
+@keyframes tempPulse{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.02)}
+}
+.hero .temp sup{font-size:3.5rem;vertical-align:top;font-weight:300}
+.hero .cond{
+  font-size:1.5rem;font-weight:500;opacity:0.95;
+  margin-bottom:12px;
+}
+.hero .range{
+  font-size:1.2rem;opacity:0.85;font-weight:400;
+}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(40px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* ===== HOURLY SCROLL ===== */
+.hourly{
+  padding:24px 0;margin-bottom:24px;
+  animation:fadeUp 0.8s 0.1s ease both;
+}
+.section-title{
+  font-size:0.75rem;text-transform:uppercase;
+  letter-spacing:2px;opacity:0.7;
+  padding:0 24px 16px;font-weight:700;
+  display:flex;align-items:center;gap:8px;
+}
+.hourly-scroll{
+  display:flex;gap:16px;
+  overflow-x:auto;padding:0 24px 12px;
+  scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+}
+.hourly-scroll::-webkit-scrollbar{display:none}
+.hour{
+  flex-shrink:0;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  min-width:70px;padding:16px 12px;
+  border-radius:20px;
+  background:var(--btn-bg);
+  border:1px solid var(--btn-border);
+  scroll-snap-align:start;
+  transition:all 0.3s ease;
+}
+.hour:hover{
+  background:var(--btn-hover);
+  transform:translateY(-4px);
+}
+.hour.now{
+  background:var(--primary);
+  border-color:var(--primary);
+  box-shadow:0 8px 25px rgba(0,122,255,0.4);
+}
+.hour .t{font-size:0.85rem;font-weight:600;opacity:0.9}
+.hour .ico{font-size:2rem;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.3))}
+.hour .rain{
+  font-size:0.75rem;color:#4fc3f7;font-weight:700;
+  min-height:16px;
+}
+.hour .tmp{font-size:1.2rem;font-weight:700}
+
+/* ===== DAILY FORECAST ===== */
+.daily{
+  padding:24px 0;margin-bottom:24px;
+  animation:fadeUp 0.8s 0.2s ease both;
+}
+.day{
+  display:grid;
+  grid-template-columns:100px 50px 60px 1fr 70px;
+  align-items:center;gap:12px;
+  padding:16px 24px;
+  border-bottom:1px solid rgba(255,255,255,0.08);
+  transition:background 0.3s ease;
+}
+.day:hover{background:rgba(255,255,255,0.05)}
+.day:last-child{border:none}
+.day-name{font-weight:600;font-size:1rem}
+.day-ico{font-size:1.8rem;text-align:center}
+.day-rain{
+  font-size:0.8rem;color:#4fc3f7;text-align:center;
+  font-weight:700;
+}
+.day-bar{
+  height:8px;border-radius:8px;
+  background:rgba(255,255,255,0.1);
+  position:relative;overflow:hidden;
+}
+.day-bar-fill{
+  position:absolute;top:0;bottom:0;
+  background:linear-gradient(90deg,#4fc3f7,#ffcc00,#ff6b35);
+  border-radius:8px;
+  transition:all 1s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 0 10px rgba(255,204,0,0.5);
+}
+.day-temps{
+  display:flex;justify-content:space-between;
+  font-size:0.95rem;font-weight:600;
+}
+.day-temps .min{opacity:0.6}
+
+/* ===== GRID CARDS ===== */
+.grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:16px;margin-bottom:24px;
+}
+.tile{
+  padding:24px;min-height:180px;
+  display:flex;flex-direction:column;
+  animation:fadeUp 0.8s ease both;
+  transition:all 0.3s ease;
+}
+.tile:hover{
+  transform:translateY(-6px) scale(1.02);
+  box-shadow:0 20px 40px rgba(0,0,0,0.3);
+}
+.tile .label{
+  font-size:0.75rem;text-transform:uppercase;
+  letter-spacing:1.5px;opacity:0.7;
+  display:flex;align-items:center;gap:6px;
+  font-weight:700;margin-bottom:12px;
+}
+.tile .value{
+  font-size:2.5rem;font-weight:300;
+  margin-top:auto;line-height:1.1;
+}
+.tile .value small{font-size:1.1rem;opacity:0.7;font-weight:400}
+.tile .sub{font-size:0.9rem;opacity:0.75;margin-top:8px}
+
+/* ===== MAP CARD - SENZA VELO SCURO ===== */
+.map-card{
+  padding:0;margin-bottom:24px;
+  animation:fadeUp 0.8s 0.3s ease both;
+  overflow:hidden;
+  background:transparent;
+  box-shadow:none;
+  border:none;
+}
+#map{
+  height:500px;width:100%;
+  border-radius:28px;
+  z-index:1;
+  box-shadow:0 10px 40px rgba(0,0,0,0.3);
+}
+.map-controls{
+  position:absolute;top:16px;right:16px;
+  z-index:1000;display:flex;flex-direction:column;gap:10px;
+}
+.map-btn{
+  width:48px;height:48px;border-radius:14px;
+  background:var(--btn-bg);
+  backdrop-filter:blur(20px);
+  border:1px solid var(--btn-border);
+  color:var(--text-primary);
+  cursor:pointer;
+  font-size:1.3rem;
+  display:flex;align-items:center;justify-content:center;
+  transition:all 0.3s ease;
+  box-shadow:0 4px 20px rgba(0,0,0,0.2);
+}
+.map-btn:hover{
+  background:var(--btn-hover);
+  transform:scale(1.1);
+  box-shadow:0 8px 30px rgba(0,0,0,0.3);
+}
+.map-btn.active{
+  background:var(--primary);
+  color:#fff;
+  border-color:var(--primary);
+  box-shadow:0 8px 25px rgba(0,122,255,0.4);
+}
+
+/* ===== WEBCAM GRID ===== */
+.webcam-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+  gap:20px;margin-top:24px;
+}
+.webcam-card{
+  background:var(--glass-bg);
+  backdrop-filter:blur(30px);
+  border-radius:24px;overflow:hidden;
+  border:1px solid var(--glass-border);
+  transition:all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:var(--shadow-lg);
+}
+.webcam-card:hover{
+  transform:translateY(-8px) scale(1.02);
+  box-shadow:0 30px 60px rgba(0,0,0,0.4);
+}
+.webcam-header{
+  padding:16px 20px;
+  background:rgba(255,255,255,0.08);
+  display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid var(--glass-border);
+}
+.webcam-title{font-weight:700;font-size:1rem}
+.webcam-live{
+  display:flex;align-items:center;gap:8px;
+  font-size:0.8rem;color:#34C759;font-weight:700;
+}
+.webcam-live::before{
+  content:'';width:10px;height:10px;
+  background:#34C759;border-radius:50%;
+  animation:blink 1.5s infinite;
+  box-shadow:0 0 10px #34C759;
+}
+@keyframes blink{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:0.4;transform:scale(0.8)}
+}
+.webcam-frame{
+  position:relative;padding-top:56.25%;
+  background:#000;overflow:hidden;
+}
+.webcam-frame iframe{
+  position:absolute;top:0;left:0;
+  width:100%;height:100%;border:none;
+}
+.webcam-info{
+  padding:14px 20px;
+  font-size:0.85rem;opacity:0.8;
+}
+
+/* ===== ASTRO GRID ===== */
+.astro-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:16px;margin-top:24px;
+}
+.astro-card{
+  padding:28px;text-align:center;
+  background:rgba(255,255,255,0.05);
+  border-radius:24px;
+  transition:all 0.3s ease;
+}
+.astro-card:hover{
+  background:rgba(255,255,255,0.1);
+  transform:translateY(-4px);
+}
+.astro-icon{font-size:3.5rem;margin-bottom:12px;display:block}
+.astro-name{
+  font-size:0.9rem;opacity:0.7;
+  margin-bottom:8px;font-weight:600;
+  text-transform:uppercase;letter-spacing:1px;
+}
+.astro-value{font-size:1.5rem;font-weight:700}
+.astro-sub{font-size:0.85rem;opacity:0.6;margin-top:8px}
+
+.moon-phase{
+  width:120px;height:120px;border-radius:50%;
+  margin:16px auto;
+  background:radial-gradient(circle at 35% 35%,#f5f5f5,#bdbdbd 60%,#616161);
+  box-shadow:
+    inset -15px -15px 40px rgba(0,0,0,0.5),
+    0 0 50px rgba(255,255,255,0.2);
+  position:relative;overflow:hidden;
+}
+
+.iss-card{
+  padding:28px;margin-bottom:24px;
+  background:linear-gradient(135deg,rgba(255,149,0,0.25),rgba(255,59,48,0.2));
+  border:1px solid rgba(255,255,255,0.2);
+  border-radius:28px;
+  animation:fadeUp 0.8s ease both;
+  box-shadow:0 10px 40px rgba(255,149,0,0.2);
+}
+.iss-header{display:flex;align-items:center;gap:16px}
+.iss-icon{
+  font-size:3rem;animation:orbit 10s linear infinite;
+  display:inline-block;
+}
+@keyframes orbit{
+  from{transform:rotate(0deg) translateX(5px) rotate(0deg)}
+  to{transform:rotate(360deg) translateX(5px) rotate(-360deg)}
+}
+.iss-info{flex:1}
+.iss-coords{
+  font-size:0.95rem;opacity:0.9;
+  font-family:'Courier New',monospace;margin-top:6px;
+  font-weight:600;
+}
+.iss-speed{font-size:0.85rem;opacity:0.7;margin-top:4px}
+
+/* ===== CHART CARD ===== */
+.chart-card{
+  padding:28px;margin-bottom:24px;
+  animation:fadeUp 0.8s 0.3s ease both;
+}
+.chart-wrap{position:relative;height:220px;margin-top:16px}
+
+/* ===== FULLSCREEN BTN ===== */
+.fullscreen-btn{
+  position:fixed;bottom:24px;right:24px;
+  z-index:100;width:60px;height:60px;
+  border-radius:50%;
+  background:var(--btn-bg);
+  backdrop-filter:blur(30px);
+  border:1px solid var(--btn-border);
+  color:var(--text-primary);
+  cursor:pointer;font-size:1.5rem;
+  box-shadow:var(--shadow-lg);
+  transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display:flex;align-items:center;justify-content:center;
+}
+.fullscreen-btn:hover{
+  transform:scale(1.15) rotate(90deg);
+  box-shadow:0 20px 40px rgba(0,0,0,0.3);
+  background:var(--primary);
+  border-color:var(--primary);
+}
+
+/* ===== MODAL ===== */
+.modal{
+  position:fixed;inset:0;z-index:2000;
+  background:rgba(0,0,0,0.85);
+  backdrop-filter:blur(30px);
+  display:none;align-items:flex-start;
+  justify-content:center;
+  padding:120px 24px 24px;
+}
+.modal.show{display:flex;animation:fadeIn 0.3s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-box{
+  width:100%;max-width:550px;
+  background:var(--glass-bg);
+  backdrop-filter:blur(40px) saturate(200%);
+  border:1px solid var(--glass-border);
+  border-radius:32px;padding:28px;
+  animation:slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 30px 80px rgba(0,0,0,0.5);
+}
+@keyframes slideUp{
+  from{transform:translateY(50px);opacity:0}
+  to{transform:translateY(0);opacity:1}
+}
+.modal input{
+  width:100%;padding:18px 24px;
+  background:rgba(255,255,255,0.1);
+  border:2px solid rgba(255,255,255,0.2);
+  border-radius:18px;color:var(--text-primary);
+  font-size:1.05rem;outline:none;
+  transition:all 0.3s ease;
+}
+.modal input:focus{
+  border-color:var(--primary);
+  background:rgba(255,255,255,0.15);
+  box-shadow:0 0 0 4px rgba(0,122,255,0.2);
+}
+.results{margin-top:20px;max-height:400px;overflow-y:auto}
+.result{
+  padding:16px 20px;border-radius:18px;
+  cursor:pointer;transition:all 0.3s ease;
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:8px;
+  background:rgba(255,255,255,0.05);
+}
+.result:hover{
+  background:rgba(255,255,255,0.15);
+  transform:translateX(8px);
+}
+.result .n{font-weight:600}
+.result .s{font-size:0.85rem;opacity:0.6}
+
+.tab-content{display:none}
+.tab-content.active{display:block;animation:fadeIn 0.4s ease}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width:768px){
+  .hero .temp{font-size:6rem}
+  .hero .city{font-size:1.8rem}
+  .grid{grid-template-columns:1fr}
+  .day{grid-template-columns:80px 40px 50px 1fr 60px}
+  .tabs-container{top:80px}
+  .app-header{padding:10px 16px}
+  .logo-sun{width:40px;height:40px}
+  .logo-sun-core{width:24px;height:24px}
+  .logo-main-text{font-size:0.9rem}
+  .logo-sub-text{font-size:0.6rem}
+  .header-btn{width:44px;height:44px}
+  .loader-sun{width:120px;height:120px}
+  .loader-sun-core{width:60px;height:60px}
+  .loader-main-text{font-size:1.8rem}
+}
+
+@media (min-width:1024px){
+  :fullscreen .app,.app.fullscreen-mode{max-width:1200px;padding:120px 40px 100px}
+  :fullscreen .grid,.app.fullscreen-mode .grid{grid-template-columns:repeat(3,1fr)}
+  :fullscreen .hero .temp,.app.fullscreen-mode .hero .temp{font-size:11rem}
+  :fullscreen #map,.app.fullscreen-mode #map{height:700px}
+  :fullscreen .webcam-grid,.app.fullscreen-mode .webcam-grid{grid-template-columns:repeat(3,1fr)}
+  :fullscreen .astro-grid,.app.fullscreen-mode .astro-grid{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER CON LOGO SOLE ANIMATO -->
+<div class="app-header">
+  <div class="header-left">
+    <div class="logo-wrapper">
+      <div style="display:flex;align-items:center">
+        <!-- Sole Animato -->
+        <div class="logo-sun" id="headerSun">
+          <div class="logo-sun-core"></div>
+          <!-- Raggi generati via JS -->
+        </div>
+        <div class="logo-text-container">
+          <div class="logo-main-text">ALFIERI SANDRO</div>
+          <div class="logo-sub-text">WEATHER PRO</div>
+        </div>
+      </div>
+    </div>
+    <div class="header-info">
+      <div class="header-location" id="headerLocation">Localizzazione...</div>
+      <div class="header-temp" id="headerTemp">--°</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="planets-badge" id="planetsBadge">🌍</div>
+    <button class="header-btn" onclick="toggleTheme()" title="Tema">🌓</button>
+    <button class="header-btn" onclick="openSearch()" title="Cerca">🔍</button>
+    <button class="header-btn" onclick="addFavorite()" title="Preferiti">⭐</button>
+  </div>
+</div>
+
+<div id="skyBg"></div>
+<div class="weather-effect" id="weatherEffect"></div>
+<canvas id="starsCanvas"></canvas>
+<canvas id="weatherCanvas"></canvas>
+
+<div class="app" id="app">
+  <div class="tabs-container">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('overview',event)">🌦 Meteo</div>
+      <div class="tab" onclick="switchTab('map',event)">🗺 Mappa Meteo</div>
+      <div class="tab" onclick="switchTab('webcam',event)">📹 Webcam</div>
+      <div class="tab" onclick="switchTab('astro',event)">🌙 Astro</div>
+      <div class="tab" onclick="switchTab('marine',event)">🌊 Mare</div>
+    </div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="tab-content active" id="tab-overview">
+    <div class="hero glass">
+      <div class="city" id="cityName">Caricamento...</div>
+      <div class="temp" id="tempBig">--<sup>°</sup></div>
+      <div class="cond" id="condText">—</div>
+      <div class="range" id="tempRange">H:--° L:--°</div>
+    </div>
+
+    <div class="hourly glass">
+      <div class="section-title">🕐 Prossime 24 ore</div>
+      <div class="hourly-scroll" id="hourlyScroll"></div>
+    </div>
+
+    <div class="daily glass">
+      <div class="section-title">📅 Previsioni 16 giorni</div>
+      <div id="dailyList"></div>
+    </div>
+
+    <div class="grid">
+      <div class="tile glass">
+        <div class="label">☀️ Indice UV</div>
+        <div class="value" id="uvVal">—</div>
+        <div class="sub" id="uvLbl">—</div>
+      </div>
+      <div class="tile glass">
+        <div class="label">💨 Vento</div>
+        <div class="value" id="windSpeed">—<small>km/h</small></div>
+        <div class="sub" id="windDir">—</div>
+      </div>
+      <div class="tile glass">
+        <div class="label">💧 Umidità</div>
+        <div class="value" id="humVal">—<small>%</small></div>
+      </div>
+      <div class="tile glass">
+        <div class="label">🌬 Qualità Aria</div>
+        <div class="value" id="aqiVal">—</div>
+        <div class="sub" id="aqiLbl">—</div>
+      </div>
+    </div>
+
+    <div class="chart-card glass">
+      <div class="section-title">📈 Andamento 48h</div>
+      <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="tab-content" id="tab-map">
+    <div class="map-card">
+      <div id="map"></div>
+      <div class="map-controls">
+        <button class="map-btn active" onclick="toggleLayer('weather',event)" title="Meteo">🌦</button>
+        <button class="map-btn" onclick="toggleLayer('radar',event)" title="Radar">🌧</button>
+        <button class="map-btn" onclick="toggleLayer('clouds',event)" title="Nuvole">☁</button>
+        <button class="map-btn" onclick="toggleLayer('wind',event)" title="Vento">💨</button>
+        <button class="map-btn" onclick="toggleLayer('temp',event)" title="Temperature">🌡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WEBCAM -->
+  <div class="tab-content" id="tab-webcam">
+    <div class="hero glass" style="padding:40px 30px">
+      <div style="font-size:4rem;margin-bottom:16px">📹</div>
+      <div class="city">Webcam Live EarthCam</div>
+      <div style="font-size:1.1rem;opacity:0.85;margin-top:12px">Visualizza le condizioni in tempo reale</div>
+    </div>
+    <div class="webcam-grid" id="webcamGrid">
+      <div style="padding:60px;text-align:center;opacity:0.7">Caricamento webcam...</div>
+    </div>
+  </div>
+
+  <!-- ASTRO -->
+  <div class="tab-content" id="tab-astro">
+    <div class="hero glass" style="padding:40px 30px">
+      <div style="font-size:4rem;margin-bottom:16px">🌌</div>
+      <div class="city">Astronomia</div>
+      <div style="font-size:1.1rem;opacity:0.85;margin-top:12px">Sole, Luna, Pianeti e ISS</div>
+    </div>
+
+    <div class="iss-card glass">
+      <div class="iss-header">
+        <div class="iss-icon">🛰️</div>
+        <div class="iss-info">
+          <div style="font-weight:700;font-size:1.1rem">Stazione Spaziale Internazionale</div>
+          <div class="iss-coords" id="issCoords">Caricamento posizione...</div>
+          <div class="iss-speed">Velocità: 27.600 km/h · Orbita: 408 km</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="astro-grid">
+      <div class="glass astro-card">
+        <span class="astro-icon">🌅</span>
+        <div class="astro-name">Alba</div>
+        <div class="astro-value" id="astroSunrise">--:--</div>
+      </div>
+      <div class="glass astro-card">
+        <span class="astro-icon">🌇</span>
+        <div class="astro-name">Tramonto</div>
+        <div class="astro-value" id="astroSunset">--:--</div>
+      </div>
+      <div class="glass astro-card">
+        <span class="astro-icon">🌙</span>
+        <div class="astro-name">Fase Lunare</div>
+        <div class="astro-value" id="moonPhaseName">—</div>
+        <div class="moon-phase" id="moonPhaseVisual"></div>
+      </div>
+      <div class="glass astro-card">
+        <span class="astro-icon">🌕</span>
+        <div class="astro-name">Illuminazione</div>
+        <div class="astro-value" id="moonIllum">—</div>
+      </div>
+      <div class="glass astro-card" style="grid-column:span 2">
+        <span class="astro-icon">🪐</span>
+        <div class="astro-name">Pianeti Visibili Oggi</div>
+        <div id="planetsList" style="margin-top:16px;font-size:0.95rem;line-height:2.2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARINE -->
+  <div class="tab-content" id="tab-marine">
+    <div class="hero glass" style="padding:40px 30px">
+      <div style="font-size:4rem;margin-bottom:16px">🌊</div>
+      <div class="city" id="marineLoc">—</div>
+      <div style="font-size:1.1rem;opacity:0.85;margin-top:12px" id="marineDist">—</div>
+    </div>
+    <div class="grid">
+      <div class="tile glass">
+        <div class="label">🌡 Temp. Mare</div>
+        <div class="value" id="seaTemp">—<small>°C</small></div>
+      </div>
+      <div class="tile glass">
+        <div class="label">🌊 Onde</div>
+        <div class="value" id="waveHeight">—<small>m</small></div>
+      </div>
+      <div class="tile glass">
+        <div class="label">🏄 Surf Index</div>
+        <div class="value" id="surfIndex" style="font-size:1.5rem">—</div>
+      </div>
+      <div class="tile glass">
+        <div class="label">🏊 Balneabilità</div>
+        <div class="value" id="swimOk">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="fullscreen-btn" onclick="toggleFullscreen()" title="Schermo Intero">⛶</button>
+
+<!-- SPLASH SCREEN CON LOGO SOLE -->
+<div class="loader" id="loader">
+  <div class="loader-sun-container">
+    <div class="loader-glow"></div>
+    <div class="loader-sun" id="loaderSun">
+      <div class="loader-sun-core"></div>
+      <!-- Raggi generati via JS -->
+    </div>
+    <div class="loader-ring"></div>
+  </div>
+  <div class="loader-title">
+    <div class="loader-main-text">ALFIERI SANDRO</div>
+    <div class="loader-sub-text">WEATHER PRO</div>
+  </div>
+</div>
+
+<!-- SEARCH MODAL -->
+<div class="modal" id="searchModal" onclick="if(event.target===this)closeSearch()">
+  <div class="modal-box">
+    <input id="searchInput" placeholder="Cerca città nel mondo..." oninput="debounceSearch()" />
+    <div class="results" id="searchResults"></div>
+  </div>
+</div>
+
+<script>
+// Genera raggi del sole dinamicamente
+function createSunRays(container, count = 12){
+  for(let i = 0; i < count; i++){
+    const ray = document.createElement('div');
+    ray.className = container.includes('header') ? 'logo-sun-ray' : 'loader-sun-ray';
+    const angle = (i / count) * 360;
+    ray.style.transform = `translate(-50%, -100%) rotate(${angle}deg) translateY(-18px)`;
+    document.getElementById(container).appendChild(ray);
+  }
+}
+
+// Crea raggi per header e loader
+createSunRays('headerSun', 12);
+createSunRays('loaderSun', 16);
+
+const WMO={0:['Sereno','☀️'],1:['Prevalentemente sereno','🌤'],2:['Parzialmente nuvoloso','⛅'],3:['Coperto','☁️'],45:['Nebbia','🌫'],48:['Nebbia gelata','🌫'],51:['Pioviggine','🌦'],53:['Pioviggine','🌦'],55:['Pioviggine intensa','🌧'],61:['Pioggia debole','🌦'],63:['Pioggia','🌧'],65:['Pioggia forte','🌧'],71:['Neve debole','🌨'],73:['Neve','❄️'],75:['Neve forte','❄️'],80:['Rovesci','🌦'],81:['Rovesci','🌧'],95:['Temporale','⛈'],96:['Temporale','⛈'],99:['Temporale forte','⛈']};
+
+let state={lat:null,lon:null,name:'',country:'',weather:null,air:null,marine:null};
+let tempChart=null,map=null,currentLayer=null,weatherLayer=null,cloudLayer=null,windLayer=null,tempLayer=null;
+let radarFrames=[],radarIdx=0,radarInterval=null;
+let currentTheme=localStorage.getItem('theme')||'dark';
+let issInterval=null;
+
+// Applica tema
+document.documentElement.setAttribute('data-theme',currentTheme);
+
+function toggleTheme(){
+  currentTheme=currentTheme==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',currentTheme);
+  localStorage.setItem('theme',currentTheme);
+  if(state.weather)setTheme(state.weather.current.is_day,state.weather.current.weather_code);
+}
+
+async function reverseGeocode(lat,lon){
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/reverse?latitude=${lat}&longitude=${lon}&language=it&count=1`);
+    const d=await r.json();
+    if(d.results&&d.results[0])return{name:d.results[0].name,country:d.results[0].country};
+  }catch(e){}
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=it`,{headers:{'User-Agent':'ALXWeather/1.0'}});
+    const d=await r.json();
+    if(d&&d.address){
+      const name=d.address.city||d.address.town||d.address.village||'Posizione';
+      return{name,country:d.address.country||''};
+    }
+  }catch(e){}
+  return{name:`${lat.toFixed(2)}, ${lon.toFixed(2)}`,country:''};
+}
+
+async function searchCity(q){
+  const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=it`);
+  return (await r.json()).results||[];
+}
+
+async function loadWeather(lat,lon,name,country){
+  showLoader(true);
+  state.lat=lat;state.lon=lon;state.name=name;state.country=country;
+  document.getElementById('cityName').textContent=name;
+  document.getElementById('marineLoc').textContent=name;
+  document.getElementById('headerLocation').textContent=name;
+
+  try{
+    const[w,a]=await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=16`).then(r=>r.json()),
+      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,pm10,pm2_5,ozone&timezone=auto`).then(r=>r.json()).catch(()=>null)
+    ]);
+    state.weather=w;state.air=a;
+
+    renderHero(w);
+    renderHourly(w);
+    renderDaily(w);
+    renderUV(w);
+    renderWind(w);
+    if(a)renderAQI(a);
+    renderHumidity(w);
+    renderChart(w);
+    renderAstro(w);
+    renderPlanets();
+    setWeatherEffect(w.current.weather_code,w.current.is_day);
+    setTheme(w.current.is_day,w.current.weather_code);
+
+    try{
+      const m=await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=wave_height,sea_surface_temperature&timezone=auto`).then(r=>r.json());
+      state.marine=m;
+      renderMarine(m);
+    }catch(e){}
+
+    initMap(lat,lon);
+    loadWebcams();
+    startISSTracker();
+  }catch(e){console.error(e);}
+  setTimeout(()=>showLoader(false),600);
+}
+
+function renderHero(w){
+  const c=w.current;
+  const[desc,ico]=WMO[c.weather_code]||['—','❓'];
+  document.getElementById('condText').textContent=desc;
+  document.getElementById('tempBig').innerHTML=`${Math.round(c.temperature_2m)}<sup>°</sup>`;
+  document.getElementById('tempRange').textContent=`H:${Math.round(w.daily.temperature_2m_max[0])}° L:${Math.round(w.daily.temperature_2m_min[0])}°`;
+  document.getElementById('headerTemp').textContent=`${Math.round(c.temperature_2m)}° · ${desc}`;
+}
+
+function renderHourly(w){
+  const box=document.getElementById('hourlyScroll');
+  box.innerHTML='';
+  const now=new Date();
+  const idx=w.hourly.time.findIndex(t=>new Date(t)>=now);
+  for(let i=idx;i<idx+24&&i<w.hourly.time.length;i++){
+    const t=new Date(w.hourly.time[i]);
+    const[,ico]=WMO[w.hourly.weather_code[i]]||['','❓'];
+    const rain=w.hourly.precipitation_probability[i];
+    box.innerHTML+=`<div class="hour ${i===idx?'now':''}">
+      <div class="t">${i===idx?'Ora':t.getHours()+'h'}</div>
+      <div class="ico">${ico}</div>
+      <div class="rain">${rain>0?'💧'+rain+'%':''}</div>
+      <div class="tmp">${Math.round(w.hourly.temperature_2m[i])}°</div>
+    </div>`;
+  }
+}
+
+function renderDaily(w){
+  const box=document.getElementById('dailyList');
+  box.innerHTML='';
+  const names=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+  const allMin=Math.min(...w.daily.temperature_2m_min);
+  const allMax=Math.max(...w.daily.temperature_2m_max);
+  const range=allMax-allMin||1;
+  for(let i=0;i<w.daily.time.length;i++){
+    const d=new Date(w.daily.time[i]);
+    const[,ico]=WMO[w.daily.weather_code[i]]||['','❓'];
+    const name=i===0?'Oggi':names[d.getDay()];
+    const min=w.daily.temperature_2m_min[i];
+    const max=w.daily.temperature_2m_max[i];
+    const left=((min-allMin)/range)*100;
+    const width=((max-min)/range)*100;
+    box.innerHTML+=`<div class="day">
+      <div class="day-name">${name}<br><small style="opacity:0.6;font-weight:400">${d.getDate()}/${d.getMonth()+1}</small></div>
+      <div class="day-ico">${ico}</div>
+      <div class="day-rain"></div>
+      <div class="day-bar"><div class="day-bar-fill" style="left:${left}%;width:${Math.max(10,width)}%"></div></div>
+      <div class="day-temps"><span class="min">${Math.round(min)}°</span><span>${Math.round(max)}°</span></div>
+    </div>`;
+  }
+}
+
+function renderUV(w){
+  const uv=w.daily.uv_index_max[0];
+  document.getElementById('uvVal').textContent=uv.toFixed(1);
+  let lbl='Basso',color='#34C759';
+  if(uv>=3){lbl='Moderato';color='#FF9500'}
+  if(uv>=6){lbl='Alto';color='#FF3B30'}
+  if(uv>=8){lbl='Molto Alto';color='#AF52DE'}
+  if(uv>=11){lbl='Estremo';color:'#FF2D55'}
+  document.getElementById('uvLbl').innerHTML=`<span style="color:${color};font-weight:700">${lbl}</span>`;
+}
+
+function renderWind(w){
+  const c=w.current;
+  document.getElementById('windSpeed').innerHTML=`${Math.round(c.wind_speed_10m)}<small>km/h</small>`;
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+  document.getElementById('windDir').textContent=dirs[Math.round(c.wind_direction_10m/22.5)%16];
+}
+
+function renderAQI(a){
+  const aqi=a.current.european_aqi;
+  document.getElementById('aqiVal').textContent=Math.round(aqi);
+  let lbl='Buona',color='#34C759';
+  if(aqi>20){lbl='Discreta';color='#8E8E93'}
+  if(aqi>40){lbl='Moderata';color='#FF9500'}
+  if(aqi>60){lbl='Scarsa';color='#FF3B30'}
+  if(aqi>80){lbl='Molto Scarsa';color:'#AF52DE'}
+  document.getElementById('aqiLbl').innerHTML=`<span style="color:${color};font-weight:700">${lbl}</span>`;
+}
+
+function renderHumidity(w){
+  document.getElementById('humVal').innerHTML=`${w.current.relative_humidity_2m}<small>%</small>`;
+}
+
+function renderAstro(w){
+  const sr=new Date(w.daily.sunrise[0]);
+  const ss=new Date(w.daily.sunset[0]);
+  document.getElementById('astroSunrise').textContent=sr.toLocaleTimeString('it',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('astroSunset').textContent=ss.toLocaleTimeString('it',{hour:'2-digit',minute:'2-digit'});
+  
+  const now=new Date();
+  const lp=2551443;
+  const newMoon=new Date(1970,0,7,20,35,0);
+  const phase=((now-newMoon)/1000)%lp/lp;
+  let name='Luna Nuova',illum=0;
+  if(phase<0.03){name='Luna Nuova';illum=0}
+  else if(phase<0.22){name='Crescente';illum=phase*4*100}
+  else if(phase<0.28){name='Primo Quarto';illum=50}
+  else if(phase<0.47){name='Gibbosa Cresc.';illum=50+(phase-0.25)*4*50}
+  else if(phase<0.53){name='Luna Piena';illum=100}
+  else if(phase<0.72){name='Gibbosa Calante';illum=100-(phase-0.5)*4*50}
+  else if(phase<0.78){name='Ultimo Quarto';illum=50}
+  else{name='Calante';illum=(1-phase)*4*100}
+  
+  document.getElementById('moonPhaseName').textContent=name;
+  document.getElementById('moonIllum').textContent=`${Math.round(illum)}%`;
+  
+  const moon=document.getElementById('moonPhaseVisual');
+  const shadowX=phase<0.5?70-(100-illum)*0.5:30+(100-illum)*0.5;
+  moon.style.background=`radial-gradient(circle at ${shadowX}% 40%, #f5f5f5, #bdbdbd 60%, #616161)`;
+}
+
+function renderPlanets(){
+  const hour=new Date().getHours();
+  const planets=[
+    {name:'Venere',emoji:'🌟',visible:hour>=18||hour<=5},
+    {name:'Giove',emoji:'🪐',visible:hour>=20||hour<=4},
+    {name:'Marte',emoji:'🔴',visible:hour>=22||hour<=3},
+    {name:'Saturno',emoji:'💫',visible:hour>=21||hour<=2},
+    {name:'Luna',emoji:'🌙',visible:true}
+  ];
+  const visible=planets.filter(p=>p.visible);
+  
+  document.getElementById('planetsBadge').innerHTML=visible.slice(0,3).map(p=>p.emoji).join(' ');
+  
+  document.getElementById('planetsList').innerHTML=planets.map(p=>{
+    const status=p.visible?'<span style="color:#34C759;font-weight:700">● Visibile</span>':'<span style="opacity:0.4">○ Non visibile</span>';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:rgba(255,255,255,${p.visible?'0.1':'0.03'});border-radius:14px">
+      <span style="font-size:1.2rem">${p.emoji} ${p.name}</span>${status}
+    </div>`;
+  }).join('');
+}
+
+async function fetchISS(){
+  try{
+    const r=await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+    const d=await r.json();
+    if(d.latitude!=null){
+      const lat=parseFloat(d.latitude).toFixed(3);
+      const lon=parseFloat(d.longitude).toFixed(3);
+      document.getElementById('issCoords').innerHTML=`📍 Lat: <b>${lat}°</b> · Lon: <b>${lon}°</b>`;
+      if(map&&window.issMarker){
+        window.issMarker.setLatLng([lat,lon]);
+      }else if(map){
+        const icon=L.divIcon({html:'<div style="font-size:2rem;filter:drop-shadow(0 0 15px orange);animation:orbit 3s linear infinite">🛰️</div>',className:'',iconSize:[40,40]});
+        window.issMarker=L.marker([lat,lon],{icon}).addTo(map).bindPopup('🛰️ ISS');
+      }
+    }
+  }catch(e){document.getElementById('issCoords').textContent='Non disponibile';}
+}
+
+function startISSTracker(){
+  fetchISS();
+  if(issInterval)clearInterval(issInterval);
+  issInterval=setInterval(fetchISS,5000);
+}
+
+function renderMarine(m){
+  const c=m.current;
+  if(c.sea_surface_temperature!=null)document.getElementById('seaTemp').innerHTML=`${c.sea_surface_temperature.toFixed(1)}<small>°C</small>`;
+  if(c.wave_height!=null){
+    document.getElementById('waveHeight').innerHTML=`${c.wave_height.toFixed(1)}<small>m</small>`;
+    let surf='🟢 Buono';
+    if(c.wave_height>2.5)surf='🔴 Estremo';
+    else if(c.wave_height>1.5)surf='🟡 Medio';
+    document.getElementById('surfIndex').textContent=surf;
+  }
+  let swim='✅';
+  if(c.wave_height&&c.wave_height>2)swim='⚠️';
+  else if(c.sea_surface_temperature&&c.sea_surface_temperature<15)swim='❄️';
+  document.getElementById('swimOk').textContent=swim;
+}
+
+function renderChart(w){
+  const ctx=document.getElementById('tempChart').getContext('2d');
+  const now=new Date();
+  const idx=w.hourly.time.findIndex(t=>new Date(t)>=now);
+  const labels=[],data=[];
+  for(let i=idx;i<idx+48&&i<w.hourly.time.length;i++){
+    const t=new Date(w.hourly.time[i]);
+    labels.push(i%3===0?t.getHours()+':00':'');
+    data.push(w.hourly.temperature_2m[i]);
+  }
+  if(tempChart)tempChart.destroy();
+  const grad=ctx.createLinearGradient(0,0,0,220);
+  grad.addColorStop(0,'rgba(0,122,255,0.4)');
+  grad.addColorStop(1,'rgba(0,122,255,0)');
+  tempChart=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{data,borderColor:'#007AFF',backgroundColor:grad,borderWidth:3,fill:true,tension:0.4,pointRadius:0,pointHoverRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(0,0,0,0.8)',padding:12,cornerRadius:12}},scales:{x:{grid:{display:false},ticks:{color:'rgba(255,255,255,0.6)'}},y:{display:false}},animation:{duration:1500}}
+  });
+}
+
+// WEBCAM EARTHCAM - WEBCAM LIVE REALI
+function loadWebcams(){
+  const grid=document.getElementById('webcamGrid');
+  
+  // EarthCam webcam popolari (alcune richiedono abbonamento, uso quelle free)
+  const webcams=[
+    {name:'Times Square - NYC',loc:'New York',url:'https://www.earthcam.com/usa/newyork/timessquare/'},
+    {name:'Miami Beach',loc:'Miami',url:'https://www.earthcam.com/usa/florida/miamibeach/'},
+    {name:'Las Vegas Strip',loc:'Las Vegas',url:'https://www.earthcam.com/usa/nevada/lasvegas/'},
+    {name:'Venice Beach',loc:'Los Angeles',url:'https://www.earthcam.com/usa/california/venicebeach/'},
+    {name:'Chicago Skyline',loc:'Chicago',url:'https://www.earthcam.com/usa/illinois/chicago/'},
+    {name:'Niagara Falls',loc:'Niagara',url:'https://www.earthcam.com/usa/newyork/niagarafalls/'}
+  ];
+  
+  grid.innerHTML=webcams.map(cam=>`
+    <div class="webcam-card">
+      <div class="webcam-header">
+        <div class="webcam-title">📹 ${cam.name}</div>
+        <div class="webcam-live">LIVE</div>
+      </div>
+      <div class="webcam-frame">
+        <iframe src="https://www.earthcam.com/js/video_pop.cfm?cam=${cam.name.replace(/\s+/g,'').toLowerCase()}" 
+                allowfullscreen loading="lazy" 
+                onerror="this.src='https://www.earthcam.com${cam.url}'">
+        </iframe>
+      </div>
+      <div class="webcam-info">📍 ${cam.loc} · EarthCam Network</div>
+    </div>
+  `).join('');
+}
+
+// MAPPA METEO INTERATTIVA - SENZA VELO SCURO
+function initMap(lat,lon){
+  if(map)map.remove();
+  map=L.map('map',{zoomControl:false}).setView([lat,lon],6);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  
+  // Mappa base chiara
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap',
+    maxZoom:19,
+    opacity:1
+  }).addTo(map);
+  
+  L.marker([lat,lon]).addTo(map).bindPopup(state.name).openPopup();
+  
+  // Layer meteo
+  weatherLayer=L.tileLayer('https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=demo',{
+    opacity:0.7,maxZoom:19
+  });
+  
+  cloudLayer=L.tileLayer('https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=demo',{
+    opacity:0.6,maxZoom:19
+  });
+  
+  windLayer=L.tileLayer('https://tile.openweathermap.org/map/wind_new/{z}/{x}/{y}.png?appid=demo',{
+    opacity:0.6,maxZoom:19
+  });
+  
+  tempLayer=L.tileLayer('https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=demo',{
+    opacity:0.7,maxZoom:19
+  });
+  
+  loadRadarFrames();
+}
+
+async function loadRadarFrames(){
+  try{
+    const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');
+    const d=await r.json();
+    radarFrames=d.radar.past.concat(d.radar.nowcast||[]);
+    if(radarFrames.length>0){
+      radarIdx=radarFrames.length-1;
+      showRadarFrame(radarIdx);
+    }
+  }catch(e){}
+}
+
+function showRadarFrame(idx){
+  if(!map||!radarFrames[idx])return;
+  if(currentLayer)map.removeLayer(currentLayer);
+  const frame=radarFrames[idx];
+  currentLayer=L.tileLayer(`https://tilecache.rainviewer.com${frame.path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:0.7}).addTo(map);
+}
+
+function toggleLayer(layer,e){
+  document.querySelectorAll('.map-btn').forEach(b=>b.classList.remove('active'));
+  e.target.classList.add('active');
+  
+  if(weatherLayer)map.removeLayer(weatherLayer);
+  if(cloudLayer)map.removeLayer(cloudLayer);
+  if(windLayer)map.removeLayer(windLayer);
+  if(tempLayer)map.removeLayer(tempLayer);
+  if(currentLayer){map.removeLayer(currentLayer);currentLayer=null;}
+  
+  if(layer==='weather'){
+    if(weatherLayer)weatherLayer.addTo(map);
+  }else if(layer==='radar'){
+    if(radarFrames[radarIdx])showRadarFrame(radarIdx);
+  }else if(layer==='clouds'){
+    if(cloudLayer)cloudLayer.addTo(map);
+  }else if(layer==='wind'){
+    if(windLayer)windLayer.addTo(map);
+  }else if(layer==='temp'){
+    if(tempLayer)tempLayer.addTo(map);
+  }
+}
+
+// ANIMAZIONI SFONDO ATTIVE
+function setWeatherEffect(code,isDay){
+  const eff=document.getElementById('weatherEffect');
+  eff.innerHTML='';
+  
+  if([0,1].includes(code)&&isDay){
+    eff.innerHTML='<div class="sun-rays"></div>';
+  }else if([2,3].includes(code)){
+    eff.innerHTML='<div class="clouds-bg"></div>';
+  }else if([61,63,65,80,81,82,51,53,55].includes(code)){
+    let html='';
+    for(let i=0;i<150;i++){
+      const left=Math.random()*100;
+      const delay=Math.random()*3;
+      const duration=0.6+Math.random()*0.6;
+      html+=`<div class="rain-drop" style="left:${left}%;animation-duration:${duration}s;animation-delay:${delay}s"></div>`;
+    }
+    eff.innerHTML=html;
+  }else if([71,73,75,77,85,86].includes(code)){
+    let html='';
+    const flakes=['❄','❅','❆'];
+    for(let i=0;i<80;i++){
+      const left=Math.random()*100;
+      const delay=Math.random()*8;
+      const duration=8+Math.random()*6;
+      const size=12+Math.random()*16;
+      const flake=flakes[Math.floor(Math.random()*flakes.length)];
+      html+=`<div class="snow-flake" style="left:${left}%;font-size:${size}px;animation-duration:${duration}s;animation-delay:${delay}s">${flake}</div>`;
+    }
+    eff.innerHTML=html;
+  }else if([95,96,99].includes(code)){
+    eff.innerHTML='<div class="lightning"></div>';
+    let html='';
+    for(let i=0;i<100;i++){
+      const left=Math.random()*100;
+      const delay=Math.random()*2;
+      html+=`<div class="rain-drop" style="left:${left}%;height:25px;animation-duration:0.5s;animation-delay:${delay}s"></div>`;
+    }
+    eff.innerHTML+=html;
+  }else if([45,48].includes(code)){
+    eff.innerHTML='<div class="fog-layer"></div>';
+  }
+}
+
+function setTheme(isDay,code){
+  const sky=document.getElementById('skyBg');
+  let grad;
+  if(!isDay){
+    grad='linear-gradient(180deg,#0a0e27 0%,#1a1f3a 50%,#2c3e50 100%)';
+  }else if([61,63,65,80,81,82,95,96,99].includes(code)){
+    grad='linear-gradient(180deg,#2c3e50 0%,#4ca1af 50%,#8e9eab 100%)';
+  }else if([71,73,75,77,85,86].includes(code)){
+    grad='linear-gradient(180deg,#83a4d4 0%,#b6fbff 50%,#e0eafc 100%)';
+  }else if([45,48].includes(code)){
+    grad='linear-gradient(180deg,#606c88 0%,#8e9eab 50%,#b8c6db 100%)';
+  }else if([0,1].includes(code)){
+    grad='linear-gradient(180deg,#1e3c72 0%,#2a5298 50%,#6dd5ed 100%)';
+  }else{
+    grad='linear-gradient(180deg,#3a6073 0%,#16222a 100%)';
+  }
+  sky.style.background=grad;
+}
+
+function showLoader(v){document.getElementById('loader').classList.toggle('hide',!v);}
+
+function getLocation(){
+  if(!navigator.geolocation){alert('Geolocalizzazione non supportata');return;}
+  showLoader(true);
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const{latitude:lat,longitude:lon}=pos.coords;
+    const geo=await reverseGeocode(lat,lon);
+    loadWeather(lat,lon,geo.name,geo.country||'');
+  },err=>{
+    showLoader(false);
+    loadWeather(41.9028,12.4964,'Roma','Italia');
+  },{enableHighAccuracy:true,timeout:10000});
+}
+
+function switchTab(tab,e){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  e.target.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+  if(tab==='map'&&map)setTimeout(()=>map.invalidateSize(),300);
+}
+
+function toggleFullscreen(){
+  const app=document.getElementById('app');
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().then(()=>{
+      app.classList.add('fullscreen-mode');
+    }).catch(e=>app.classList.toggle('fullscreen-mode'));
+  }else{
+    document.exitFullscreen();
+    app.classList.remove('fullscreen-mode');
+  }
+}
+
+function addFavorite(){
+  if(!state.lat)return;
+  let favorites=JSON.parse(localStorage.getItem('alx_fav')||'[]');
+  const fav={lat:state.lat,lon:state.lon,name:state.name,country:state.country};
+  if(!favorites.find(f=>f.lat===fav.lat&&f.lon===fav.lon)){
+    favorites.push(fav);
+    localStorage.setItem('alx_fav',JSON.stringify(favorites));
+    alert('⭐ Aggiunto ai preferiti!');
+  }
+}
+
+let searchTimeout;
+function openSearch(){
+  document.getElementById('searchModal').classList.add('show');
+  setTimeout(()=>document.getElementById('searchInput').focus(),100);
+}
+function closeSearch(){
+  document.getElementById('searchModal').classList.remove('show');
+  document.getElementById('searchInput').value='';
+  document.getElementById('searchResults').innerHTML='';
+}
+function debounceSearch(){
+  clearTimeout(searchTimeout);
+  searchTimeout=setTimeout(doSearch,400);
+}
+async function doSearch(){
+  const q=document.getElementById('searchInput').value.trim();
+  const box=document.getElementById('searchResults');
+  if(q.length<2){box.innerHTML='';return;}
+  try{
+    const res=await searchCity(q);
+    box.innerHTML=res.map(r=>`
+      <div class="result" onclick="selectCity(${r.latitude},${r.longitude},'${r.name.replace(/'/g,"\\'")}','${(r.country||'').replace(/'/g,"\\'")}')">
+        <div><div class="n">${r.name}</div><div class="s">${[r.admin1,r.country].filter(Boolean).join(', ')}</div></div>
+        <div style="opacity:0.5">›</div>
+      </div>
+    `).join('')||'<div style="padding:30px;text-align:center;opacity:0.5">Nessun risultato</div>';
+  }catch(e){}
+}
+function selectCity(lat,lon,name,country){
+  closeSearch();
+  loadWeather(lat,lon,name,country);
+}
+
+getLocation();
+setInterval(()=>{if(state.lat&&state.lon)loadWeather(state.lat,state.lon,state.name,state.country);},600000);
+</script>
+</body>
+</html>
